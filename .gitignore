@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# ffmpeg two-pass logs (should never be committed)
+ffmpeg2pass*.log
+*-compressed.mp4
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
