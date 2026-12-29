@@ -1,177 +1,174 @@
-# jayala
+# BitTrim
 
-A **modular, extensible** local CLI toolkit. The first tool is a web-optimized
-video compressor that squeezes any video down to a target size (1 MB by default)
-while keeping the best possible quality, using two-pass H.264 encoding.
+**Shrink any video to the exact size you need** — with a friendly guided CLI for everyday users and a fast scriptable command for power users.
 
-```
-jayala compress input.mov            # -> input-compressed.mp4 (≤ 1 MB)
-jayala compress clip.mp4 -t 2 -o out.mp4
+```bash
+bittrim                          # Launch the interactive wizard (drag & drop!)
+bittrim compress input.mov -t 2  # Quick CLI: strictly <= 2 MB MP4
 ```
 
 ---
 
-## 1. Directory layout
+## What BitTrim does
 
-The design keeps the **entry point** separate from **tool logic** so new
-subcommands can be dropped in without touching existing code.
+- **Guaranteed under-target sizes:** Dynamic container overhead math + post-encode byte verification with an automatic tighten-and-retry loop ensure target-size outputs land strictly at or below the MB limit (decimal MB: `1 MB = 1,000,000 bytes`).
+- **Quick size targets:** `1 MB`, `2 MB`, `3 MB`, `4 MB`, `5 MB`, or any custom size.
+- **Built-in use-case presets:**
+  - **Target File Size (Web):** strict MB cap for web embeds & strict uploaders
+  - **Email Attachment (`≤ 20 MB`):** Gmail & Outlook safe
+  - **Hero / Background Web Loop:** silent autoplay loop (`≤ 2–5 MB`, 30 fps cap)
+  - **Social Media / Mobile (CRF):** quality-targeted 1080p vertical-aware MP4
+  - **Animated GIF:** two-step palette GIF (great for PRs, READMEs & Slack)
+- **Higher quality per byte:**
+  - Orientation-aware (short-edge) **Lanczos** downscaling so vertical phone clips aren't over-shrunk
+  - Smart FPS capping (`60 → 30 / 24 fps` when budgets are tight)
+  - Adaptive audio ladder with automatic **mono downmix** at `≤ 64 kbps` and Apple `aac_at` on macOS
+  - Multi-codec engine: **H.264**, **H.265/HEVC** (10-bit/HDR aware, `hvc1`), **VP9 + Opus (WebM)**, **AV1 (`libsvtav1`)**, and optional macOS **VideoToolbox** fast previews
+  - Optional light denoise (`hqdn3d`), H.264 content tuning (`film`, `animation`, `screen`), and **VMAF** quality score checking
 
-```
-jayala/
-├── pyproject.toml            # packaging + the global `jayala` console script
-├── README.md
-└── jayala/                   # the Python package
-    ├── __init__.py
-    ├── cli.py                # thin root entry point — just wires subcommands
-    ├── commands/             # one module per subcommand (CLI/UX only)
-    │   ├── __init__.py       # COMMAND_MODULES registry (extensibility seam)
-    │   └── compress.py       # `jayala compress`
-    └── core/                 # reusable, UI-agnostic logic
-        ├── __init__.py
-        ├── ffmpeg.py         # ffmpeg/ffprobe detection, probing, progress
-        ├── compressor.py     # bitrate math + two-pass encode engine
-        └── formatting.py     # human-readable size / % helpers
-```
-
-### Adding a new subcommand later (e.g. `jayala format-image`)
-
-1. Create `jayala/commands/format_image.py` exposing:
-   ```python
-   def register(app):            # extensibility seam
-       app.command("format-image")(format_image)
-
-   def format_image(...):        # your Typer command
-       ...
-   ```
-2. Add it to `COMMAND_MODULES` in `jayala/commands/__init__.py`.
-
-That's it — `cli.py` auto-registers everything in that list.
+> BitTrim detects which encoders and filters are installed in your local FFmpeg build at runtime and gracefully hides or falls back when an optional codec isn't available.
 
 ---
 
-## 2. Setup
-
-### Prerequisites
+## Prerequisites
 
 - **Python 3.9+**
-- **ffmpeg** (bundles `ffprobe`). The CLI checks for it and prints install
-  instructions if it's missing.
+- **ffmpeg** (includes `ffprobe`):
 
-  | Platform | Command |
-  |----------|---------|
+  | Platform | Install Command |
+  |----------|-----------------|
   | macOS | `brew install ffmpeg` |
   | Debian/Ubuntu | `sudo apt install ffmpeg` |
   | Windows | `winget install Gyan.FFmpeg` |
 
-### Install the CLI
+---
 
-#### Option A: Global Installation (Persistent always, recommended for general use)
-If you want the command to be executable globally from any directory without needing to activate a virtual environment, you can install it into your global Python environment.
+## Installation (Fresh Machine)
 
-**For Pyenv users (active on macOS):**
-Since Pyenv is active on your system, install the package in editable mode and rehash the Pyenv shims so the executable is registered:
+### Global install (recommended with Pyenv)
+
 ```bash
-# Navigate to project root
 cd jayala
-
-# Install in editable mode
 pip install -e .
-
-# Rehash Pyenv shims to register the new command
 pyenv rehash
-
-# Verify it works from any directory
-jayala --version
+bittrim --version
 ```
-This is fully persistent across terminal restarts and system reboots because your `.zshrc` automatically configures the Pyenv shim directories in your `PATH`.
 
-**For standard Python users:**
-We recommend using [`pipx`](https://pipx.pypa.io/) to install the tool in an isolated global environment:
+### Global isolated install (with `pipx`)
+
 ```bash
-# Install pipx via Homebrew
 brew install pipx
 pipx ensurepath
-
-# Install in editable mode
+cd jayala
 pipx install -e .
+bittrim --version
 ```
 
-#### Option B: Local Development (Virtual Environment)
-If you prefer developing within an isolated virtual environment:
-```bash
-# Navigate to project root
-cd jayala
+### Local virtual environment
 
-# Create and activate the virtual environment
+```bash
+cd jayala
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-
-# Editable install
-pip install -e .
-
-# Verify
-jayala --version
+pip install -e ".[dev]"
+bittrim --version
 ```
-*Note: With this setup, the `jayala` command is only available when the virtual environment is active (i.e. after running `source .venv/bin/activate` in your terminal).*
 
 ---
 
-## 3. Usage
+## Upgrading from `jayala` on Another Machine
+
+Because the package was cleanly renamed from `jayala` to `bittrim`, run these steps once on any machine that had the old version installed:
 
 ```bash
-# Compress to ≤ 1 MB (default), writing <name>-compressed.mp4
-jayala compress path/to/video.mov
+cd /path/to/repo
+git pull
 
-# Custom target size and explicit output
-jayala compress input.mp4 --target-mb 2 --output out.mp4
+# 1. Remove the old `jayala` command/package
+pip uninstall -y jayala          # or: pipx uninstall jayala
 
-# Explicitly request a target resolution preset (skip interactive picker)
-jayala compress input.mp4 --resolution 720p
+# 2. Install `bittrim` (and its new `questionary` dependency)
+pip install -e .                 # or: pipx install -e .
 
-# Keep the original resolution (never downscale)
-jayala compress input.mp4 --keep-resolution
+# 3. Refresh shims (Pyenv users)
+pyenv rehash
 
-# Strip audio from the output (skip interactive prompt)
-jayala compress input.mp4 --no-audio
-
-# Overwrite an existing output
-jayala compress input.mp4 -o out.mp4 --force
+# 4. Confirm the new command works
+bittrim --version
 ```
 
-> **Interactive resolution picker:** If `--resolution` is set to `auto` (default) and the computed bitrate budget is too low to maintain the source resolution without major compression artifacts, the CLI will display a menu showing recommended presets (e.g. `720p`, `480p`, `360p`) and `original`, allowing you to choose. Use `--keep-resolution` or pass a specific `--resolution` to skip this.
+If you used a local `.venv`, activate it first (`source .venv/bin/activate`), then run steps 1–2 and 4.
 
-> **Interactive audio selector:** If the source video contains audio, the CLI will ask whether to keep it (default) or remove it. Removing the audio track strips the audio and reallocates the audio bitrate budget entirely to the video track for maximum video quality. Use `--no-audio` to automatically strip audio without prompting.
+---
 
-### Options
+## Usage
+
+### Friendly interactive mode (recommended)
+
+Open Terminal and simply type:
+
+```bash
+bittrim
+```
+
+BitTrim walks you through each step with arrow-key menus:
+1. Drag and drop your video file directly from Finder/Explorer
+2. Review file details (size, duration, resolution, FPS, codec, HDR badge)
+3. Pick `1–5 MB`, custom MB, Email, Hero Loop, Social Media, or Animated GIF
+4. Choose format/codec, audio (Keep / Mono / Remove), and optional quality tweaks
+5. Watch live progress and get a verified before/after summary card
+
+### Scriptable CLI mode (`bittrim compress`)
+
+```bash
+# Default: strictly under 1 MB H.264 MP4
+bittrim compress input.mov
+
+# Under 3 MB using H.265 for sharper quality
+bittrim compress clip.mp4 -t 3 -c h265
+
+# Silent 2 MB Hero Web Loop in modern VP9 WebM
+bittrim compress banner.mov -p hero-loop -t 2 -c vp9
+
+# Best tiny-file quality (AV1) with light denoise + VMAF check
+bittrim compress demo.mov -t 1 -c av1 --denoise --vmaf
+
+# Quality-targeted Social / Mobile MP4
+bittrim compress reel.mov -p social
+
+# Animated GIF capped at 12 fps
+bittrim compress snippet.mov -p gif --fps 12
+
+# Non-interactive script usage (auto-accept defaults, overwrite output)
+bittrim compress input.mp4 -t 5 -o out.mp4 -f -y
+```
+
+### Options for `bittrim compress`
 
 | Option | Description |
 |--------|-------------|
-| `-o, --output PATH` | Output file (always `.mp4`). Default `<input>-compressed.mp4`. |
-| `-t, --target-mb FLOAT` | Target max size in MB. Default `1.0`. |
-| `-r, --resolution TEXT` | Target output resolution (`auto`, `1080p`, `720p`, `480p`, `360p`). Default `auto`. |
-| `--keep-resolution` | Never downscale, regardless of bitrate. |
-| `--no-audio` | Strip all audio from the output. |
-| `-f, --force` | Overwrite the output if it exists. |
+| `-t, --target-mb FLOAT` | Target max size in decimal MB (`1`, `2`, `3`, `4`, `5`, or custom). |
+| `-p, --preset TEXT` | `target`, `email`, `hero-loop`, `social`, or `gif`. |
+| `-c, --codec TEXT` | `h264`, `h265`, `vp9`, `av1`, `h264_hw`, or `h265_hw`. |
+| `-r, --resolution TEXT` | Short-edge cap: `auto`, `1080p`, `720p`, `480p`, `360p`, or `original`. |
+| `--keep-resolution` | Never downscale; keep source resolution. |
+| `--fps TEXT` | `auto`, `original`, or target FPS (e.g. `30`, `24`, `15`, `12`). |
+| `--audio TEXT` | `auto`, `keep`, `mono`, or `none`. |
+| `--no-audio` | Strip audio (shortcut for `--audio none`). |
+| `--quality TEXT` | `fast`, `balanced` (default), or `max`. |
+| `--tune TEXT` | H.264 tune: `none`, `film`, `animation`, or `screen`. |
+| `--denoise` | Apply light `hqdn3d` denoise for grainy footage. |
+| `--vmaf` | Compute VMAF quality score (0–100) after encoding. |
+| `--max-attempts INT` | Max retries when auto-tightening to stay under target (default `4`). |
+| `-o, --output PATH` | Explicit output path. |
+| `-f, --force` | Overwrite output if it exists. |
+| `-y, --yes` | Skip prompts (useful for scripts). |
 
 ---
 
-## How the compression works
+## Development & Tests
 
-1. **Probe** the input with `ffprobe` → duration, resolution, audio presence.
-2. **Compute the video bitrate** from the target size (spec formula):
-
-   ```
-   video_bitrate = (target_bits - (audio_bitrate × duration)) / duration
-   ```
-
-   - 1 MB is treated as `8,000,000` bits.
-   - A safety factor reserves headroom for container overhead so results land
-     **under** the target.
-   - Audio defaults to 128 kbps AAC, stepping down to 96/64 kbps on tiny
-     budgets; skipped entirely if the source has no audio.
-3. **Pick a resolution** from a ladder (1080/720/480/360p) based on the computed
-   bitrate, so a small target automatically downscales instead of turning blocky.
-   The source is never upscaled.
-4. **Two-pass H.264 / AAC** encode (`yuv420p`, `+faststart`) for maximum web
-   compatibility and optimal bit distribution.
-5. **Report** the before/after size and reduction percentage.
+```bash
+pip install -e ".[dev]"
+pytest
+```
