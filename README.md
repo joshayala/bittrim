@@ -48,7 +48,7 @@ bittrim compress input.mov -t 2  # Quick CLI: strictly <= 2 MB MP4
 ### Global install (recommended with Pyenv)
 
 ```bash
-cd jayala
+cd bittrim
 pip install -e .
 pyenv rehash
 bittrim --version
@@ -59,7 +59,7 @@ bittrim --version
 ```bash
 brew install pipx
 pipx ensurepath
-cd jayala
+cd bittrim
 pipx install -e .
 bittrim --version
 ```
@@ -67,7 +67,7 @@ bittrim --version
 ### Local virtual environment
 
 ```bash
-cd jayala
+cd bittrim
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
@@ -82,6 +82,7 @@ Because the package was cleanly renamed from `jayala` to `bittrim`, run these st
 
 ```bash
 cd /path/to/repo
+git remote set-url origin https://github.com/joshayala/bittrim.git
 git pull
 
 # 1. Remove the old `jayala` command/package
